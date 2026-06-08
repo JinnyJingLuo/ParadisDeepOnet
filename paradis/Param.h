@@ -143,6 +143,8 @@ struct _param {
   unsigned int surfaceStressOutput;
   real8 surfaceStressStrainInterval;
   real8 surfaceStressNextStrain;
+  unsigned int surfaceStressCycleInterval;
+  unsigned int surfaceStressNextCycle;
   real8 surfaceStressNameScale;
   int surfaceStressGrid[3];
   unsigned int surfaceStressIncludeApplied;

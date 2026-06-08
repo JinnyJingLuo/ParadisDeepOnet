@@ -256,6 +256,14 @@ void CtrlParamInit(Param_t *param, ParamList_t *CPList) {
           V_DBL, 1, VFLAG_NULL);
   param->surfaceStressNextStrain = 0.0;
 
+  BindVar(CPList, "surfaceStressCycleInterval",
+          &param->surfaceStressCycleInterval, V_INT, 1, VFLAG_NULL);
+  param->surfaceStressCycleInterval = 0;
+
+  BindVar(CPList, "surfaceStressNextCycle", &param->surfaceStressNextCycle,
+          V_INT, 1, VFLAG_NULL);
+  param->surfaceStressNextCycle = 0;
+
   BindVar(CPList, "surfaceStressNameScale", &param->surfaceStressNameScale,
           V_DBL, 1, VFLAG_NULL);
   param->surfaceStressNameScale = 10.0;

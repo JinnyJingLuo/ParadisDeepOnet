@@ -1,0 +1,204 @@
+numXdoms = 1
+numYdoms = 1
+numZdoms = 1
+numXcells = 8
+numYcells = 8
+numZcells = 1
+
+# Free surfaces for the thin film.
+BoundaryType = 1
+decompType = 1
+DLBfreq = 30
+
+#
+# Simulation time and timestepping controls
+#
+cycleStart = 1
+maxstep = 10000
+timeNow = 0.0
+timeStart = 0.0
+deltaTT = 1.0e-13
+dtIncrementFact = 1.2
+dtDecrementFact = 0.5
+dtExponent = 4.0
+dtVariableAdjustment = 0
+rTol = 0.5
+rmax = 2.0
+
+#
+# Discretization and topological change controls
+#
+maxSeg = 10.0
+minSeg = 3.0
+remeshRule = 2
+splitMultiNodeFreq = 1
+
+#
+# Tables for non-FMM far-field force calcs
+#
+Rijmfile = "inputs/Rijm.cube.out"
+RijmPBCfile = "inputs/RijmPBC.cube.out"
+
+#
+# Constant applied shear stress
+#
+TempK = 300.0
+pressure = 0.0
+loadType = 0
+appliedStress = [
+  1.632993161855e9
+ -1.632993161855e9
+  0.0
+ -8.164965809277e8
+  8.164965809277e8
+  0.0
+]
+
+eRate = 0.0
+indxErate = 3
+edotdir = [
+  0.0
+  0.0
+  1.0
+]
+
+cTimeOld = 0.0
+dCyclicStrain = 0.0
+netCyclicStrain = 0.0
+numLoadCycle = 0
+eAmp = 0.0
+
+#
+# Surface stress output for constant-stress runs
+#
+surfaceStressOutput = 1
+surfaceStressStrainInterval = 0.0
+surfaceStressNextStrain = 0.0
+surfaceStressCycleInterval = 100
+surfaceStressNextCycle = 100
+surfaceStressNameScale = 10.0
+surfaceStressGrid = [
+  41
+  41
+  3
+]
+surfaceStressIncludeApplied = 1
+surfaceStressDir = "surface_stress"
+
+#
+# Material and mobility parameters
+#
+mobilityLaw = "FCC_0"
+vacancyConc = -1.0
+vacancyConcEquilibrium = -1.0
+shearModulus = 7.7473e10
+pois = 0.318
+burgMag = 2.49e-10
+YoungModulus = 2.0e11
+rc = 1.0
+Ecore = 1.442051e10
+MobScrew = 4.0e3
+MobEdge = 4.0e3
+MobClimb = 0.0
+MobGlide = 1.0e2
+
+HandleCrossSlip = 0
+CrossSlipHandlingFrequency = 1000
+KeepSurfaceArms = 1
+
+EnableFEM = 0
+FEMCorrectionFrequency = 1
+FEMRestartFileName = ""
+
+CyclicLoadAmplitude = 0.0
+CyclicLoadFrequency = 0.0
+CyclicLoadPhase = 0.0
+
+#
+# Flux decomposition
+#
+totstraintensor = [
+  0.0
+  0.0
+  0.0
+  0.0
+  0.0
+  0.0
+]
+totpStn = [
+  0.0
+  0.0
+  0.0
+  0.0
+  0.0
+  0.0
+]
+totpSpn = [
+  0.0
+  0.0
+  0.0
+  0.0
+  0.0
+  0.0
+]
+
+#
+# I/O controls
+#
+dirname = "experiments/constant_stress_thin_film_loop/OUTPUT_thin_film_loop"
+writeBinRestart = 0
+skipIO = 0
+numIOGroups = 1
+
+fluxfile = 0
+fluxfreq = 100
+fluxdt = -1.0
+fluxtime = 0.0
+fluxcounter = 0
+
+savecn = 1
+savefreq = 1000
+savecndt = -1.0
+savecntime = 0.0
+saveprop = 1
+savepropfreq = 100
+savepropdt = -1.0
+saveproptime = 0.0
+
+savetimers = 0
+savetimersfreq = 100
+savetimersdt = 0.0
+savetimerstime = 0.0
+savetimerscounter = 0
+
+tecplot = 0
+tecplotfreq = 50
+tecplotdt = -1.0
+tecplottime = 0.0
+tecplotcounter = 1
+
+savedensityspec = [
+  0
+  0
+  0
+]
+writetsbspec = [
+  0
+  0
+  0
+]
+tsbfile = 0
+tsbfilefreq = 100
+tsbfiledt = -1.0
+tsbfiletime = 0.0
+tsbfilecounter = 0
+
+#
+# Miscellaneous parameters
+#
+enforceGlidePlanes = 1
+TensionFactor = 1.0
+elasticinteraction = 1
+springConst = 100.0
+vizfilemode = 0
+vizfilename = ""

@@ -24,6 +24,7 @@
 #include "LoopFilter.h"
 #include "DSMPI.h"
 #include "Tools.h"
+#include "Util.h"
 #include "ParadisPrecipitateServer.h"
 #include "queue"
 
@@ -70,6 +71,7 @@ static string FormatSurfaceStressTag(double value) {
 }
 
 static void AddSurfaceStressFaceSamples(vector<SurfaceStressSample> *samples,
+                                        Param_t *param,
                                         const string &face, int countU,
                                         int countV, double fixedValue,
                                         int fixedAxis, double minU,
@@ -86,6 +88,7 @@ static void AddSurfaceStressFaceSamples(vector<SurfaceStressSample> *samples,
       coords[fixedAxis] = fixedValue;
       coords[axisU] = u;
       coords[axisV] = v;
+      GetInGlobalCoordinates(param, coords[0], coords[1], coords[2]);
       samples->push_back(
           {face, Point(coords[0], coords[1], coords[2])});
     }
@@ -100,24 +103,32 @@ static vector<SurfaceStressSample> BuildSurfaceStressSamples(Param_t *param) {
   double hx = 0.5 * param->Dimensions[0];
   double hy = 0.5 * param->Dimensions[1];
   double hz = 0.5 * param->Dimensions[2];
+  double inset = 1.0e-6;
 
-  AddSurfaceStressFaceSamples(&samples, "xmin", ny, nz, -hx, 0, -hy, hy, 1,
-                              -hz, hz, 2);
-  AddSurfaceStressFaceSamples(&samples, "xmax", ny, nz, hx, 0, -hy, hy, 1,
-                              -hz, hz, 2);
-  AddSurfaceStressFaceSamples(&samples, "ymin", nx, nz, -hy, 1, -hx, hx, 0,
-                              -hz, hz, 2);
-  AddSurfaceStressFaceSamples(&samples, "ymax", nx, nz, hy, 1, -hx, hx, 0,
-                              -hz, hz, 2);
-  AddSurfaceStressFaceSamples(&samples, "zmin", nx, ny, -hz, 2, -hx, hx, 0,
-                              -hy, hy, 1);
-  AddSurfaceStressFaceSamples(&samples, "zmax", nx, ny, hz, 2, -hx, hx, 0,
-                              -hy, hy, 1);
+  AddSurfaceStressFaceSamples(&samples, param, "xmin", ny, nz, -hx + inset, 0,
+                              -hy + inset, hy - inset, 1, -hz + inset,
+                              hz - inset, 2);
+  AddSurfaceStressFaceSamples(&samples, param, "xmax", ny, nz, hx - inset, 0,
+                              -hy + inset, hy - inset, 1, -hz + inset,
+                              hz - inset, 2);
+  AddSurfaceStressFaceSamples(&samples, param, "ymin", nx, nz, -hy + inset, 1,
+                              -hx + inset, hx - inset, 0, -hz + inset,
+                              hz - inset, 2);
+  AddSurfaceStressFaceSamples(&samples, param, "ymax", nx, nz, hy - inset, 1,
+                              -hx + inset, hx - inset, 0, -hz + inset,
+                              hz - inset, 2);
+  AddSurfaceStressFaceSamples(&samples, param, "zmin", nx, ny, -hz + inset, 2,
+                              -hx + inset, hx - inset, 0, -hy + inset,
+                              hy - inset, 1);
+  AddSurfaceStressFaceSamples(&samples, param, "zmax", nx, ny, hz - inset, 2,
+                              -hx + inset, hx - inset, 0, -hy + inset,
+                              hy - inset, 1);
 
   return samples;
 }
 
-static void WriteSurfaceStress(Home_t *home, double strainLevel) {
+static void WriteSurfaceStress(Home_t *home, const string &tag,
+                               const string &labelName, double labelValue) {
   Param_t *param = home->param;
   vector<SurfaceStressSample> samples = BuildSurfaceStressSamples(param);
   vector<double> localStress(6 * samples.size(), 0.0);
@@ -147,11 +158,10 @@ static void WriteSurfaceStress(Home_t *home, double strainLevel) {
       return;
     }
 
-    string tag = FormatSurfaceStressTag(strainLevel * param->surfaceStressNameScale);
     string fileName = string(param->surfaceStressDir) + "/surface_stress_" +
                       tag + ".dat";
     ofstream out(fileName.c_str());
-    out << "# strain " << setprecision(15) << strainLevel << "\n";
+    out << "# " << labelName << " " << setprecision(15) << labelValue << "\n";
     out << "# columns: face x y z s_xx s_yy s_zz s_yz s_zx s_xy\n";
 
     for (unsigned int i = 0; i < samples.size(); i++) {
@@ -184,19 +194,36 @@ static void WriteSurfaceStress(Home_t *home, double strainLevel) {
 
 static void WriteDueSurfaceStressOutputs(Home_t *home) {
   Param_t *param = home->param;
-  if ((param->surfaceStressOutput == 0) ||
-      (param->surfaceStressStrainInterval <= 0.0)) {
+  if (param->surfaceStressOutput == 0) {
     return;
   }
 
-  if (param->surfaceStressNextStrain <= 0.0) {
-    param->surfaceStressNextStrain = param->surfaceStressStrainInterval;
+  if (param->surfaceStressStrainInterval > 0.0) {
+    if (param->surfaceStressNextStrain <= 0.0) {
+      param->surfaceStressNextStrain = param->surfaceStressStrainInterval;
+    }
+
+    double strain = fabs(GetAxialTotalStrain(param));
+    while (strain + 1.0e-12 >= param->surfaceStressNextStrain) {
+      string tag = FormatSurfaceStressTag(param->surfaceStressNextStrain *
+                                          param->surfaceStressNameScale);
+      WriteSurfaceStress(home, tag, "strain", param->surfaceStressNextStrain);
+      param->surfaceStressNextStrain += param->surfaceStressStrainInterval;
+    }
   }
 
-  double strain = fabs(GetAxialTotalStrain(param));
-  while (strain + 1.0e-12 >= param->surfaceStressNextStrain) {
-    WriteSurfaceStress(home, param->surfaceStressNextStrain);
-    param->surfaceStressNextStrain += param->surfaceStressStrainInterval;
+  if (param->surfaceStressCycleInterval > 0) {
+    if (param->surfaceStressNextCycle == 0) {
+      param->surfaceStressNextCycle = param->surfaceStressCycleInterval;
+    }
+
+    while ((unsigned int)home->cycle >= param->surfaceStressNextCycle) {
+      ostringstream tag;
+      tag << "cycle_" << param->surfaceStressNextCycle;
+      WriteSurfaceStress(home, tag.str(), "cycle",
+                         (double)param->surfaceStressNextCycle);
+      param->surfaceStressNextCycle += param->surfaceStressCycleInterval;
+    }
   }
 }
 
