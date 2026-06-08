@@ -15,6 +15,7 @@
 #include <string>
 #include <vector>
 #include "Home.h"
+#include "Force.h"
 #include "Init.h"
 #include "ParadisBlockSurface.h"
 #include "ParadisCylinderSurface.h"
@@ -121,48 +122,19 @@ static void WriteSurfaceStress(Home_t *home, double strainLevel) {
   vector<SurfaceStressSample> samples = BuildSurfaceStressSamples(param);
   vector<double> localStress(6 * samples.size(), 0.0);
   vector<double> totalStress(6 * samples.size(), 0.0);
-  double dMu = param->shearModulus;
-  double dNu = param->pois;
 
   for (unsigned int i = 0; i < samples.size(); i++) {
-    Matrix stress(3, 3);
-
-    for (int nodeID = 0; nodeID < home->newNodeKeyPtr; nodeID++) {
-      Node_t *node = home->nodeKeys[nodeID];
-      if (node == NULL) {
-        continue;
-      }
-
-      Point start(node->x, node->y, node->z);
-      for (int armID = 0; armID < node->numNbrs; armID++) {
-        if (node->myTag.domainID < node->nbrTag[armID].domainID) {
-          continue;
-        }
-        if ((node->myTag.domainID == node->nbrTag[armID].domainID) &&
-            (node->myTag.index < node->nbrTag[armID].index)) {
-          continue;
-        }
-
-        Node_t *neighbor = GetNeighborNode(home, node, armID);
-        if (neighbor == NULL) {
-          continue;
-        }
-
-        Point end(neighbor->x, neighbor->y, neighbor->z);
-        Vector burgers(node->burgX[armID], node->burgY[armID],
-                       node->burgZ[armID]);
-        stress = stress + ParadisExternalLoadServer::ComputeSegmentStressAtPoint(
-                              start, end, burgers, samples[i].point, dMu, dNu);
-      }
-    }
+    real8 stress[3][3];
+    GetFieldPointStress(home, samples[i].point.GetX(), samples[i].point.GetY(),
+                        samples[i].point.GetZ(), stress);
 
     unsigned int offset = 6 * i;
-    localStress[offset + 0] = stress.Get(1, 1);
-    localStress[offset + 1] = stress.Get(2, 2);
-    localStress[offset + 2] = stress.Get(3, 3);
-    localStress[offset + 3] = stress.Get(2, 3);
-    localStress[offset + 4] = stress.Get(3, 1);
-    localStress[offset + 5] = stress.Get(1, 2);
+    localStress[offset + 0] = stress[0][0];
+    localStress[offset + 1] = stress[1][1];
+    localStress[offset + 2] = stress[2][2];
+    localStress[offset + 3] = stress[1][2];
+    localStress[offset + 4] = stress[2][0];
+    localStress[offset + 5] = stress[0][1];
   }
 
   DSMPI::AllReduce(localStress.data(), totalStress.data(), localStress.size(),
