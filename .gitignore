@@ -1,0 +1,14 @@
+# Build outputs
+*.o
+*.obj
+*.exe
+*.dll
+*.so
+*.dylib
+
+# Local binary target
+/paradis/paradisJHU
+
+# Editor and OS metadata
+.DS_Store
+Thumbs.db
