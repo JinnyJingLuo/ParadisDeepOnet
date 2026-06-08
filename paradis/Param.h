@@ -140,6 +140,14 @@ struct _param {
   int numLoadCycle;       /* Number of cyclic cycles */
   real8 eAmp;             /* Strain amplitude used with cyclic loading */
 
+  unsigned int surfaceStressOutput;
+  real8 surfaceStressStrainInterval;
+  real8 surfaceStressNextStrain;
+  real8 surfaceStressNameScale;
+  int surfaceStressGrid[3];
+  unsigned int surfaceStressIncludeApplied;
+  char surfaceStressDir[MAX_STRING_LEN];
+
   // Cross Slip Parameters
   // Added by Ahmed M. Hussein, July 27th 2012
   double BulkCrossSlipActivationEnergy;

@@ -244,6 +244,36 @@ void CtrlParamInit(Param_t *param, ParamList_t *CPList) {
 
   BindVar(CPList, "cTimeOld", &param->cTimeOld, V_DBL, 1, VFLAG_NULL);
 
+  BindVar(CPList, "surfaceStressOutput", &param->surfaceStressOutput, V_INT, 1,
+          VFLAG_NULL);
+  param->surfaceStressOutput = 0;
+
+  BindVar(CPList, "surfaceStressStrainInterval",
+          &param->surfaceStressStrainInterval, V_DBL, 1, VFLAG_NULL);
+  param->surfaceStressStrainInterval = 0.0;
+
+  BindVar(CPList, "surfaceStressNextStrain", &param->surfaceStressNextStrain,
+          V_DBL, 1, VFLAG_NULL);
+  param->surfaceStressNextStrain = 0.0;
+
+  BindVar(CPList, "surfaceStressNameScale", &param->surfaceStressNameScale,
+          V_DBL, 1, VFLAG_NULL);
+  param->surfaceStressNameScale = 10.0;
+
+  BindVar(CPList, "surfaceStressGrid", param->surfaceStressGrid, V_INT, 3,
+          VFLAG_NULL);
+  param->surfaceStressGrid[0] = 11;
+  param->surfaceStressGrid[1] = 11;
+  param->surfaceStressGrid[2] = 11;
+
+  BindVar(CPList, "surfaceStressIncludeApplied",
+          &param->surfaceStressIncludeApplied, V_INT, 1, VFLAG_NULL);
+  param->surfaceStressIncludeApplied = 1;
+
+  BindVar(CPList, "surfaceStressDir", param->surfaceStressDir, V_STRING, 1,
+          VFLAG_NULL);
+  strcpy(param->surfaceStressDir, "surface_stress");
+
   BindVar(CPList, "dCyclicStrain", &param->dCyclicStrain, V_DBL, 1, VFLAG_NULL);
 
   BindVar(CPList, "netCyclicStrain", &param->netCyclicStrain, V_DBL, 1,

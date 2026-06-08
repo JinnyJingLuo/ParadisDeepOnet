@@ -9,6 +9,9 @@
 # Local binary target
 /paradis/paradisJHU
 
+# Experiment outputs
+/paradis/experiments/*/OUTPUT*/
+
 # Editor and OS metadata
 .DS_Store
 Thumbs.db

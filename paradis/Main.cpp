@@ -6,6 +6,14 @@
  **************************************************************************/
 #include <stdio.h>
 #include <time.h>
+#include <errno.h>
+#include <math.h>
+#include <sys/stat.h>
+#include <fstream>
+#include <iomanip>
+#include <sstream>
+#include <string>
+#include <vector>
 #include "Home.h"
 #include "Init.h"
 #include "ParadisBlockSurface.h"
@@ -20,6 +28,205 @@
 
 using namespace SupportSystem;
 using namespace std;
+
+struct SurfaceStressSample {
+  string face;
+  Point point;
+};
+
+static double GetAxialTotalStrain(Param_t *param) {
+  double al = param->edotdir[0];
+  double am = param->edotdir[1];
+  double an = param->edotdir[2];
+  double amag = sqrt(al * al + am * am + an * an);
+
+  if (amag <= 0.0) {
+    return 0.0;
+  }
+
+  al /= amag;
+  am /= amag;
+  an /= amag;
+
+  return param->totstraintensor[0] * al * al +
+         param->totstraintensor[1] * am * am +
+         param->totstraintensor[2] * an * an +
+         2.0 * (param->totstraintensor[3] * am * an +
+                param->totstraintensor[4] * an * al +
+                param->totstraintensor[5] * al * am);
+}
+
+static string FormatSurfaceStressTag(double value) {
+  ostringstream stream;
+  stream << setprecision(10) << value;
+  string tag = stream.str();
+  for (size_t i = 0; i < tag.size(); i++) {
+    if (tag[i] == '-') {
+      tag[i] = 'm';
+    }
+  }
+  return tag;
+}
+
+static void AddSurfaceStressFaceSamples(vector<SurfaceStressSample> *samples,
+                                        const string &face, int countU,
+                                        int countV, double fixedValue,
+                                        int fixedAxis, double minU,
+                                        double maxU, int axisU, double minV,
+                                        double maxV, int axisV) {
+  countU = countU < 2 ? 2 : countU;
+  countV = countV < 2 ? 2 : countV;
+
+  for (int i = 0; i < countU; i++) {
+    double u = minU + (maxU - minU) * ((double)i / (double)(countU - 1));
+    for (int j = 0; j < countV; j++) {
+      double v = minV + (maxV - minV) * ((double)j / (double)(countV - 1));
+      double coords[3] = {0.0, 0.0, 0.0};
+      coords[fixedAxis] = fixedValue;
+      coords[axisU] = u;
+      coords[axisV] = v;
+      samples->push_back(
+          {face, Point(coords[0], coords[1], coords[2])});
+    }
+  }
+}
+
+static vector<SurfaceStressSample> BuildSurfaceStressSamples(Param_t *param) {
+  vector<SurfaceStressSample> samples;
+  int nx = param->surfaceStressGrid[0];
+  int ny = param->surfaceStressGrid[1];
+  int nz = param->surfaceStressGrid[2];
+  double hx = 0.5 * param->Dimensions[0];
+  double hy = 0.5 * param->Dimensions[1];
+  double hz = 0.5 * param->Dimensions[2];
+
+  AddSurfaceStressFaceSamples(&samples, "xmin", ny, nz, -hx, 0, -hy, hy, 1,
+                              -hz, hz, 2);
+  AddSurfaceStressFaceSamples(&samples, "xmax", ny, nz, hx, 0, -hy, hy, 1,
+                              -hz, hz, 2);
+  AddSurfaceStressFaceSamples(&samples, "ymin", nx, nz, -hy, 1, -hx, hx, 0,
+                              -hz, hz, 2);
+  AddSurfaceStressFaceSamples(&samples, "ymax", nx, nz, hy, 1, -hx, hx, 0,
+                              -hz, hz, 2);
+  AddSurfaceStressFaceSamples(&samples, "zmin", nx, ny, -hz, 2, -hx, hx, 0,
+                              -hy, hy, 1);
+  AddSurfaceStressFaceSamples(&samples, "zmax", nx, ny, hz, 2, -hx, hx, 0,
+                              -hy, hy, 1);
+
+  return samples;
+}
+
+static void WriteSurfaceStress(Home_t *home, double strainLevel) {
+  Param_t *param = home->param;
+  vector<SurfaceStressSample> samples = BuildSurfaceStressSamples(param);
+  vector<double> localStress(6 * samples.size(), 0.0);
+  vector<double> totalStress(6 * samples.size(), 0.0);
+  double dMu = param->shearModulus;
+  double dNu = param->pois;
+
+  for (unsigned int i = 0; i < samples.size(); i++) {
+    Matrix stress(3, 3);
+
+    for (int nodeID = 0; nodeID < home->newNodeKeyPtr; nodeID++) {
+      Node_t *node = home->nodeKeys[nodeID];
+      if (node == NULL) {
+        continue;
+      }
+
+      Point start(node->x, node->y, node->z);
+      for (int armID = 0; armID < node->numNbrs; armID++) {
+        if (node->myTag.domainID < node->nbrTag[armID].domainID) {
+          continue;
+        }
+        if ((node->myTag.domainID == node->nbrTag[armID].domainID) &&
+            (node->myTag.index < node->nbrTag[armID].index)) {
+          continue;
+        }
+
+        Node_t *neighbor = GetNeighborNode(home, node, armID);
+        if (neighbor == NULL) {
+          continue;
+        }
+
+        Point end(neighbor->x, neighbor->y, neighbor->z);
+        Vector burgers(node->burgX[armID], node->burgY[armID],
+                       node->burgZ[armID]);
+        stress = stress + ParadisExternalLoadServer::ComputeSegmentStressAtPoint(
+                              start, end, burgers, samples[i].point, dMu, dNu);
+      }
+    }
+
+    unsigned int offset = 6 * i;
+    localStress[offset + 0] = stress.Get(1, 1);
+    localStress[offset + 1] = stress.Get(2, 2);
+    localStress[offset + 2] = stress.Get(3, 3);
+    localStress[offset + 3] = stress.Get(2, 3);
+    localStress[offset + 4] = stress.Get(3, 1);
+    localStress[offset + 5] = stress.Get(1, 2);
+  }
+
+  DSMPI::AllReduce(localStress.data(), totalStress.data(), localStress.size(),
+                   MPI_DOUBLE, MPI_SUM);
+
+  if (home->myDomain == 0) {
+    if (mkdir(param->surfaceStressDir, S_IRWXU) != 0 && errno != EEXIST) {
+      printf("error: could not create surface stress directory %s\n",
+             param->surfaceStressDir);
+      return;
+    }
+
+    string tag = FormatSurfaceStressTag(strainLevel * param->surfaceStressNameScale);
+    string fileName = string(param->surfaceStressDir) + "/surface_stress_" +
+                      tag + ".dat";
+    ofstream out(fileName.c_str());
+    out << "# strain " << setprecision(15) << strainLevel << "\n";
+    out << "# columns: face x y z s_xx s_yy s_zz s_yz s_zx s_xy\n";
+
+    for (unsigned int i = 0; i < samples.size(); i++) {
+      unsigned int offset = 6 * i;
+      double sxx = totalStress[offset + 0];
+      double syy = totalStress[offset + 1];
+      double szz = totalStress[offset + 2];
+      double syz = totalStress[offset + 3];
+      double szx = totalStress[offset + 4];
+      double sxy = totalStress[offset + 5];
+
+      if (param->surfaceStressIncludeApplied) {
+        sxx += param->appliedStress[0];
+        syy += param->appliedStress[1];
+        szz += param->appliedStress[2];
+        syz += param->appliedStress[3];
+        szx += param->appliedStress[4];
+        sxy += param->appliedStress[5];
+      }
+
+      out << samples[i].face << " " << setprecision(15)
+          << samples[i].point.GetX() << " " << samples[i].point.GetY() << " "
+          << samples[i].point.GetZ() << " " << sxx << " " << syy << " "
+          << szz << " " << syz << " " << szx << " " << sxy << "\n";
+    }
+  }
+
+  DSMPI::Barrier();
+}
+
+static void WriteDueSurfaceStressOutputs(Home_t *home) {
+  Param_t *param = home->param;
+  if ((param->surfaceStressOutput == 0) ||
+      (param->surfaceStressStrainInterval <= 0.0)) {
+    return;
+  }
+
+  if (param->surfaceStressNextStrain <= 0.0) {
+    param->surfaceStressNextStrain = param->surfaceStressStrainInterval;
+  }
+
+  double strain = fabs(GetAxialTotalStrain(param));
+  while (strain + 1.0e-12 >= param->surfaceStressNextStrain) {
+    WriteSurfaceStress(home, param->surfaceStressNextStrain);
+    param->surfaceStressNextStrain += param->surfaceStressStrainInterval;
+  }
+}
 
 /*
 //struct Pixel
@@ -449,6 +656,7 @@ int main(int argc, char **argv) {
     }
     DSMPI::Barrier();
     ParadisStep(home);
+    WriteDueSurfaceStressOutputs(home);
     DSMPI::Barrier();
   }
 
