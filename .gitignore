@@ -12,6 +12,12 @@
 # Experiment outputs
 /paradis/experiments/*/OUTPUT*/
 
+# CASFEM local runs/builds
+/CASFEM/casfem
+/CASFEM/fem_out*
+/CASFEM/*.vtk
+/CASFEM/*_log.txt
+
 # Editor and OS metadata
 .DS_Store
 Thumbs.db
