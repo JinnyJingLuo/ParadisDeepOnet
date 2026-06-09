@@ -1,17 +1,20 @@
-# Constant Stress Thin Film Loop Experiment
+# Constant Stress Thin Film Frank-Read Source Experiment
 
 This experiment is a non-FEM ParaDiS run for a thin FCC film with a centered
-dislocation loop.  A constant applied shear stress is used so the loop expands,
-and surface stress is written periodically by cycle.
+array of Frank-Read sources.  A constant applied shear stress is used so the
+sources bow out and multiply dislocation content, and surface stress is written
+periodically by cycle.
 
 ## Geometry
 
 - Film dimensions: `200 b x 200 b x 20 b` in the local film coordinates.
-- Loop position: centered at `(0, 0, 0)`.
-- Loop diameter: `100 b`.
-- Loop plane: local `z = 0`, parallel to the film surfaces.
-- Film normal / loop plane normal: crystal `[111]`.
-- Loop discretization: 8-node closed loop.
+- Source layout: `4 x 4` Frank-Read sources centered on local
+  `x,y = {-60, -20, 20, 60} b`.
+- Source length: `30 b`.
+- Source construction: pinned endpoint, mobile midpoint, pinned endpoint.
+- Source line direction: local `Y = [1 1 -2] / sqrt(6)`.
+- Slip plane: local `z = 0`, parallel to the film surfaces.
+- Film normal / slip plane normal: crystal `[111]`.
 - Burgers vector: `[1/sqrt(2), -1/sqrt(2), 0]`, an FCC `<110>`
   direction lying in the `(111)` plane.
 
@@ -32,7 +35,7 @@ Surface stress uses the existing ParaDiS `GetFieldPointStress()` routine.  It
 does not use FEM.
 
 - Output trigger: every `100` cycles.
-- Output directory: `OUTPUT_thin_film_loop/surface_stress/`.
+- Output directory: `OUTPUT_thin_film_fr_sources/surface_stress/`.
 - File names: `surface_stress_cycle_100.dat`, `surface_stress_cycle_200.dat`,
   etc.
 - Surface grid: `41 x 41` on the large top/bottom faces, with sparse sampling

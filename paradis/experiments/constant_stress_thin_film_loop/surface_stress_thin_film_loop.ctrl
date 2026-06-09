@@ -40,7 +40,7 @@ Rijmfile = "inputs/Rijm.cube.out"
 RijmPBCfile = "inputs/RijmPBC.cube.out"
 
 #
-# Constant applied shear stress
+# Constant applied shear stress for (111)[1 -1 0] Frank-Read sources
 #
 TempK = 300.0
 pressure = 0.0
@@ -145,7 +145,7 @@ totpSpn = [
 #
 # I/O controls
 #
-dirname = "experiments/constant_stress_thin_film_loop/OUTPUT_thin_film_loop"
+dirname = "experiments/constant_stress_thin_film_loop/OUTPUT_thin_film_fr_sources"
 writeBinRestart = 0
 skipIO = 0
 numIOGroups = 1
